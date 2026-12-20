@@ -1,0 +1,1979 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kedai Lentera Retak — RPG Teks Fantasi</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-deep: #14100d;
+      --bg-panel: #1f1914;
+      --bg-card: #28201a;
+      --amber-glow: #f59e0b;
+      --amber-soft: #fbbf24;
+      --border-warm: #46372a;
+      --text-main: #efe6d5;
+      --text-muted: #b5a48b;
+    }
+
+    body {
+      background:
+        radial-gradient(circle at 20% 0%, rgba(245, 158, 11, 0.08), transparent 40%),
+        radial-gradient(circle at 85% 100%, rgba(180, 83, 9, 0.08), transparent 45%),
+        var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Inter', sans-serif;
+    }
+
+    .font-display { font-family: 'Cinzel', serif; }
+    .font-story { font-family: 'Crimson Pro', serif; }
+    .font-mono-num { font-family: 'JetBrains Mono', monospace; }
+
+    /* Scrollbar bertema hangat */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #14100d; }
+    ::-webkit-scrollbar-thumb { background: #46372a; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #6b533e; }
+
+    @keyframes flicker {
+      0%, 100% { opacity: 1; text-shadow: 0 0 12px rgba(245, 158, 11, 0.45); }
+      50% { opacity: 0.88; text-shadow: 0 0 18px rgba(251, 191, 36, 0.65); }
+    }
+    .lantern-flicker { animation: flicker 3.8s infinite ease-in-out; }
+
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .story-entry { animation: fadeSlideIn 0.35s ease-out forwards; }
+
+    @keyframes diceShake {
+      0% { transform: rotate(0deg) scale(1); }
+      25% { transform: rotate(-14deg) scale(1.1); }
+      50% { transform: rotate(12deg) scale(1.15); }
+      75% { transform: rotate(-8deg) scale(1.08); }
+      100% { transform: rotate(0deg) scale(1); }
+    }
+    .dice-rolling { animation: diceShake 0.45s ease-in-out infinite; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-amber-600/40 selection:text-amber-100">
+
+  <!-- Notifikasi Toast (pengganti alert) -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-xs w-full px-4 sm:px-0"></div>
+
+  <!-- Modal Konfirmasi Kustom (pengganti confirm) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-2xl border border-amber-700/40 bg-[#1f1914] p-6 shadow-2xl">
+      <h3 id="confirm-title" class="font-display text-lg text-amber-400 mb-2">Konfirmasi</h3>
+      <p id="confirm-message" class="text-sm text-stone-300 leading-relaxed mb-6"></p>
+      <div class="flex justify-end gap-3">
+        <button id="confirm-cancel" class="px-4 py-2 rounded-xl border border-stone-700 bg-stone-800/80 text-stone-300 hover:bg-stone-700 text-sm transition">Batal</button>
+        <button id="confirm-ok" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-stone-950 font-semibold text-sm transition">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Overlay Dadu d20 -->
+  <div id="dice-overlay" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/70 backdrop-blur-[2px] p-4">
+    <div class="w-full max-w-sm rounded-2xl border border-amber-500/40 bg-[#1b1511] p-6 text-center shadow-2xl">
+      <p id="dice-check-label" class="text-xs uppercase tracking-widest text-amber-400/90 mb-4 font-semibold">Ujian Keterampilan</p>
+      <div class="mx-auto mb-4 flex h-24 w-24 items-center justify-center rounded-2xl border-2 border-amber-500/70 bg-gradient-to-br from-amber-950/90 to-stone-900 shadow-[0_0_25px_rgba(245,158,11,0.25)]" id="dice-box">
+        <span id="dice-number" class="font-mono-num text-4xl font-bold text-amber-300">20</span>
+      </div>
+      <div id="dice-breakdown" class="font-mono-num text-xs text-stone-400 mb-2">Mengocok dadu...</div>
+      <div id="dice-status" class="font-display text-lg font-bold tracking-wide text-amber-200 min-h-[28px]"></div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- LAYAR 1: PEMBUAT KARAKTER (CHARACTER CREATOR)             -->
+  <!-- ========================================================= -->
+  <main id="creator-screen" class="hidden flex-1 items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-3xl rounded-3xl border border-[#46372a] bg-[#1f1914]/95 shadow-2xl overflow-hidden">
+      <!-- Header -->
+      <div class="border-b border-[#46372a] bg-gradient-to-r from-[#261d16] via-[#2c2118] to-[#261d16] px-6 py-6 sm:px-8 text-center">
+        <div class="inline-flex items-center gap-2 rounded-full border border-amber-600/40 bg-amber-950/40 px-3 py-1 text-xs text-amber-300 mb-3">
+          <span>🏮</span><span>RPG Teks Fantasi Offline</span>
+        </div>
+        <h1 class="font-display text-2xl sm:text-4xl font-bold text-amber-400 lantern-flicker">Kedai Lentera Retak</h1>
+        <p class="font-story text-base sm:text-lg italic text-stone-300 mt-1">
+          "Hujan turun deras di luar. Dorong pintu kayu ek itu, dan biarkan Greg menuangkan satu cangkir hangat untuk kisahmu."
+        </p>
+      </div>
+
+      <!-- Form Pembuat Karakter -->
+      <form id="creator-form" class="p-6 sm:p-8 space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+          <div>
+            <label for="char-name" class="block text-xs font-semibold uppercase tracking-wider text-amber-300/90 mb-2">Nama Karakter</label>
+            <input id="char-name" type="text" required maxlength="28" placeholder="Misal: Kaelen, Sari, Varek..."
+              class="w-full rounded-xl border border-[#46372a] bg-[#14100d] px-4 py-3 text-sm text-stone-100 placeholder-stone-500 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500" />
+          </div>
+          <div>
+            <label for="char-race" class="block text-xs font-semibold uppercase tracking-wider text-amber-300/90 mb-2">Ras</label>
+            <select id="char-race"
+              class="w-full rounded-xl border border-[#46372a] bg-[#14100d] px-4 py-3 text-sm text-stone-100 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500">
+              <option value="Manusia">Manusia (+1 semua stat)</option>
+              <option value="Elf">Elf (+2 DEX, +1 INT)</option>
+              <option value="Kurcaci">Kurcaci (+2 STR, +4 HP Maks)</option>
+              <option value="Tiefling">Tiefling (+2 CHA, +1 INT)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Pilihan Kelas -->
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-amber-300/90 mb-3">Pilih Kelas</label>
+          <div id="class-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </div>
+
+        <!-- Preview Statistik Awal -->
+        <div class="rounded-2xl border border-[#46372a] bg-[#14100d]/80 p-4">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-semibold uppercase tracking-wider text-stone-400">Pratinjau Statistik & Perlengkapan</span>
+            <span id="preview-hp" class="font-mono-num text-xs font-bold text-rose-400">HP: 28 / 28</span>
+          </div>
+          <div class="grid grid-cols-4 gap-2 text-center mb-3" id="preview-stats"></div>
+          <p id="preview-items" class="text-xs text-stone-300"></p>
+        </div>
+
+        <!-- Latar Belakang -->
+        <div>
+          <label for="char-bg" class="block text-xs font-semibold uppercase tracking-wider text-amber-300/90 mb-2">Latar Belakang Singkat <span class="text-stone-500 normal-case font-normal">(opsional)</span></label>
+          <textarea id="char-bg" rows="2" maxlength="160" placeholder="Misal: Mantan pengawal kafilah yang mencari jejak saudaranya yang hilang di sekitar kedai..."
+            class="w-full rounded-xl border border-[#46372a] bg-[#14100d] px-4 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500 resize-none"></textarea>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-3 pt-2">
+          <button type="submit" class="flex-1 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 px-6 py-3.5 font-display font-bold text-stone-950 shadow-lg shadow-amber-900/30 transition cursor-pointer">
+            Masuk ke Kedai Lentera Retak
+          </button>
+          <label class="cursor-pointer rounded-xl border border-[#46372a] bg-[#28201a] hover:bg-[#332820] px-5 py-3.5 text-center text-sm font-medium text-stone-200 transition">
+            Impor Save (.json)
+            <input type="file" id="import-file-creator" accept=".json" class="hidden" />
+          </label>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- LAYAR 2: PERMAINAN UTAMA                                  -->
+  <!-- ========================================================= -->
+  <div id="game-screen" class="hidden flex-1 flex-col lg:flex-row h-screen overflow-hidden">
+
+    <!-- Header Mobile -->
+    <header class="lg:hidden flex items-center justify-between border-b border-[#46372a] bg-[#1f1914] px-4 py-3 shrink-0">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="text-lg">🏮</span>
+        <div class="min-w-0">
+          <h1 class="font-display text-sm font-bold text-amber-400 truncate">Kedai Lentera Retak</h1>
+          <p id="mobile-loc-label" class="text-[11px] text-stone-400 truncate">Aula Utama Kedai</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="mobile-hp-pill" class="font-mono-num rounded-lg bg-rose-950/60 border border-rose-800/50 px-2 py-1 text-[11px] text-rose-300">HP 28/28</span>
+        <button id="mobile-drawer-btn" class="rounded-lg border border-amber-700/50 bg-[#28201a] px-3 py-1.5 text-xs font-medium text-amber-200">
+          Karakter
+        </button>
+      </div>
+    </header>
+
+    <!-- Backdrop Drawer Mobile -->
+    <div id="drawer-backdrop" class="fixed inset-0 z-30 hidden bg-black/60 lg:hidden"></div>
+
+    <!-- Panel Samping Karakter & Inventory -->
+    <aside id="sidebar-panel" class="fixed lg:static inset-y-0 left-0 z-40 w-[85vw] max-w-xs lg:w-80 shrink-0 -translate-x-full lg:translate-x-0 transition-transform duration-300 border-r border-[#46372a] bg-[#1b1511] flex flex-col h-full overflow-hidden">
+      <div class="p-4 border-b border-[#46372a] flex items-center justify-between bg-[#211a15]">
+        <div class="min-w-0">
+          <h2 id="ui-char-name" class="font-display text-lg font-bold text-amber-400 truncate">Nama</h2>
+          <p id="ui-char-sub" class="text-xs text-stone-400 truncate">Manusia • Kesatria</p>
+        </div>
+        <button id="close-drawer-btn" class="lg:hidden rounded-lg p-1.5 text-stone-400 hover:bg-stone-800 hover:text-stone-200" aria-label="Tutup panel">✕</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 space-y-5">
+        <!-- HP & Emas -->
+        <div class="rounded-2xl border border-[#46372a] bg-[#251d17] p-3.5 space-y-3">
+          <div>
+            <div class="flex justify-between text-xs mb-1.5">
+              <span class="font-semibold text-stone-300">Kesehatan (HP)</span>
+              <span id="ui-hp-text" class="font-mono-num font-bold text-rose-300">28 / 28</span>
+            </div>
+            <div class="h-2.5 w-full rounded-full bg-stone-900 overflow-hidden border border-stone-800">
+              <div id="ui-hp-bar" class="h-full bg-gradient-to-r from-rose-700 to-rose-400 transition-all duration-300" style="width: 100%"></div>
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-1 border-t border-[#3b2f24]">
+            <span class="text-xs text-stone-400">Emas</span>
+            <span id="ui-gold" class="font-mono-num text-sm font-bold text-amber-300">15 G</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-stone-400">Reputasi Kedai</span>
+            <span id="ui-rep" class="font-mono-num text-xs font-semibold text-emerald-300">Netral (0)</span>
+          </div>
+        </div>
+
+        <!-- Statistik -->
+        <div>
+          <h3 class="text-[11px] font-semibold uppercase tracking-wider text-stone-400 mb-2">Statistik & Modifier</h3>
+          <div id="ui-stats-grid" class="grid grid-cols-2 gap-2"></div>
+        </div>
+
+        <!-- Inventory -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-[11px] font-semibold uppercase tracking-wider text-stone-400">Tas Barang (Inventory)</h3>
+            <span class="text-[10px] text-amber-400/80">Klik untuk pakai</span>
+          </div>
+          <div id="ui-inventory" class="space-y-1.5"></div>
+        </div>
+
+        <!-- Quest Aktif -->
+        <div class="rounded-2xl border border-[#46372a] bg-[#211a15] p-3.5">
+          <h3 class="text-[11px] font-semibold uppercase tracking-wider text-amber-400/90 mb-2">Catatan Quest</h3>
+          <ul id="ui-quests" class="space-y-2 text-xs text-stone-300 leading-relaxed"></ul>
+        </div>
+
+        <!-- Latar Belakang -->
+        <div id="ui-bg-wrap" class="hidden rounded-2xl border border-[#3b2f24] bg-[#18130f] p-3">
+          <h3 class="text-[10px] font-semibold uppercase tracking-wider text-stone-500 mb-1">Latar Belakang</h3>
+          <p id="ui-char-bg" class="font-story italic text-sm text-stone-300"></p>
+        </div>
+      </div>
+
+      <!-- Tombol Simpan / Ekspor / Reset -->
+      <div class="p-3 border-t border-[#46372a] bg-[#17120e] grid grid-cols-2 gap-2">
+        <button id="btn-save" class="rounded-lg border border-amber-700/40 bg-amber-950/40 hover:bg-amber-900/50 py-2 text-xs font-medium text-amber-200 transition cursor-pointer">Simpan</button>
+        <button id="btn-export" class="rounded-lg border border-[#46372a] bg-[#261e18] hover:bg-[#32271f] py-2 text-xs font-medium text-stone-200 transition cursor-pointer">Ekspor .json</button>
+        <label class="cursor-pointer rounded-lg border border-[#46372a] bg-[#261e18] hover:bg-[#32271f] py-2 text-center text-xs font-medium text-stone-200 transition">
+          Impor .json
+          <input type="file" id="import-file-game" accept=".json" class="hidden" />
+        </label>
+        <button id="btn-reset" class="rounded-lg border border-rose-900/50 bg-rose-950/40 hover:bg-rose-900/50 py-2 text-xs font-medium text-rose-300 transition cursor-pointer">Karakter Baru</button>
+      </div>
+    </aside>
+
+    <!-- Area Utama: Lokasi, Log Cerita, dan Aksi -->
+    <main class="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+      <!-- Bar Lokasi Desktop & Navigasi Cepat -->
+      <div class="border-b border-[#46372a] bg-[#1b1511]/90 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div>
+          <p class="text-[10px] uppercase tracking-widest text-amber-400/80 font-semibold">Lokasi Saat Ini</p>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 id="ui-loc-name" class="font-display text-base sm:text-xl font-bold text-amber-200">Aula Utama Kedai</h2>
+            <span id="ui-world-meta" class="font-mono-num text-[11px] rounded-md border border-[#3b2f24] bg-[#14100d] px-2 py-0.5 text-stone-300">Giliran 0 • Hujan • Ancaman 1</span>
+          </div>
+        </div>
+        <div id="ui-quick-roll-wrap" class="flex flex-wrap items-center gap-2">
+          <button id="btn-undo-turn" disabled class="inline-flex items-center gap-1 rounded-xl border border-[#46372a] bg-[#241c16] disabled:opacity-40 hover:bg-[#31261e] px-3 py-1.5 text-xs font-medium text-stone-200 transition cursor-pointer">
+            <span>↶</span><span>Undo Turn</span>
+          </button>
+          <button id="btn-open-inspector" class="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/60 bg-amber-500/15 hover:bg-amber-500/25 px-3 py-1.5 text-xs font-semibold text-amber-200 transition cursor-pointer">
+            <span>🧠</span><span>Memory Inspector</span>
+          </button>
+          <button id="btn-free-d20" class="inline-flex items-center gap-1.5 rounded-xl border border-amber-600/50 bg-amber-950/50 hover:bg-amber-900/60 px-3 py-1.5 text-xs font-semibold text-amber-200 transition cursor-pointer">
+            <span>🎲</span><span>Lempar d20</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Log Narasi Cerita -->
+      <section id="story-log" class="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-10 py-6 space-y-5">
+        <!-- Entri cerita dimasukkan via JS -->
+      </section>
+
+      <!-- Area Aksi & Input Bebas -->
+      <section class="border-t border-[#46372a] bg-[#1b1511] p-3 sm:p-5 shrink-0 space-y-3">
+        <!-- Pilihan Aksi Cepat -->
+        <div id="choices-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+
+        <!-- Input Tindakan Bebas -->
+        <form id="custom-action-form" class="flex gap-2">
+          <input id="custom-action-input" type="text" placeholder="Ketik tindakanmu sendiri (misal: 'Periksa perapian', 'Pesan minuman dari Greg', 'Goda Lyra')..."
+            class="flex-1 rounded-xl border border-[#46372a] bg-[#120e0b] px-4 py-2.5 text-sm text-stone-100 placeholder-stone-500 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500" />
+          <button type="submit" class="rounded-xl bg-amber-600 hover:bg-amber-500 px-4 sm:px-5 py-2.5 text-sm font-semibold text-stone-950 transition shrink-0 cursor-pointer">
+            Lakukan
+          </button>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL / DRAWER MEMORY INSPECTOR (4 TAB)                   -->
+  <!-- ========================================================= -->
+  <div id="inspector-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-2 sm:p-5">
+    <div class="w-full max-w-4xl max-h-[92vh] rounded-3xl border border-amber-700/50 bg-[#1b1511] shadow-2xl flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between gap-3 border-b border-[#46372a] bg-[#241c16] px-5 py-4 shrink-0">
+        <div>
+          <h3 class="font-display text-lg font-bold text-amber-400">Memory Inspector &amp; Memori Kanonik</h3>
+          <p id="inspector-meta" class="font-mono-num text-[11px] text-stone-400">schema v1.0.0 • Turn 0 • Undo Stack: 0</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-inspector-undo" class="rounded-xl border border-[#46372a] bg-[#1a1410] hover:bg-[#2a211a] px-3 py-1.5 text-xs font-medium text-stone-200 transition cursor-pointer">Undo Turn</button>
+          <button id="btn-close-inspector" class="rounded-xl border border-stone-700 bg-stone-800/80 hover:bg-stone-700 px-3 py-1.5 text-xs font-semibold text-stone-200 transition cursor-pointer">Tutup ✕</button>
+        </div>
+      </div>
+
+      <!-- Tab Bar -->
+      <div class="flex flex-wrap gap-1.5 border-b border-[#46372a] bg-[#16110d] px-4 py-2.5 shrink-0" role="tablist">
+        <button data-tab="npcs" class="inspector-tab rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer bg-amber-600 text-stone-950">NPC &amp; Reputasi</button>
+        <button data-tab="world" class="inspector-tab rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer bg-[#231b15] text-stone-300 hover:bg-[#2e241c]">Dunia &amp; Quest</button>
+        <button data-tab="facts" class="inspector-tab rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer bg-[#231b15] text-stone-300 hover:bg-[#2e241c]">Fakta &amp; Ringkasan</button>
+        <button data-tab="json" class="inspector-tab rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer bg-[#231b15] text-stone-300 hover:bg-[#2e241c]">JSON Mentah</button>
+      </div>
+
+      <!-- Konten Tab -->
+      <div class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+        <div id="tab-npcs" class="inspector-pane space-y-4"></div>
+        <div id="tab-world" class="inspector-pane hidden space-y-4"></div>
+        <div id="tab-facts" class="inspector-pane hidden space-y-4"></div>
+        <div id="tab-json" class="inspector-pane hidden space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs text-stone-400">Edit JSON kanonik langsung lalu validasi &amp; terapkan (otomatis masuk Undo Stack).</span>
+            <div class="flex flex-wrap gap-2">
+              <button id="btn-copy-prompt" class="rounded-xl border border-amber-600/50 bg-amber-950/50 hover:bg-amber-900/60 px-3 py-1.5 text-xs font-semibold text-amber-200 transition cursor-pointer">Salin Prompt GM</button>
+              <button id="btn-apply-json" class="rounded-xl bg-amber-600 hover:bg-amber-500 px-3.5 py-1.5 text-xs font-bold text-stone-950 transition cursor-pointer">Validasi &amp; Terapkan</button>
+            </div>
+          </div>
+          <textarea id="raw-json-editor" rows="18" spellcheck="false"
+            class="w-full rounded-2xl border border-[#46372a] bg-[#100c0a] p-4 font-mono-num text-xs leading-relaxed text-amber-100 focus:border-amber-500 focus:outline-none"></textarea>
+          <p id="json-validation-msg" class="text-xs text-stone-400"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const SAVE_KEY = 'kedai_lentera_retak_save_v2';
+      const MAX_UNDO = 10;
+
+      // =========================================================
+      // DATA DASAR: RAS, KELAS, DAN ITEM
+      // =========================================================
+      const RACES = {
+        Manusia: { bonus: { STR: 1, DEX: 1, INT: 1, CHA: 1 }, hpBonus: 0 },
+        Elf:     { bonus: { STR: 0, DEX: 2, INT: 1, CHA: 0 }, hpBonus: 0 },
+        Kurcaci: { bonus: { STR: 2, DEX: 0, INT: 0, CHA: 0 }, hpBonus: 4 },
+        Tiefling:{ bonus: { STR: 0, DEX: 0, INT: 1, CHA: 2 }, hpBonus: 0 }
+      };
+
+      const CLASSES = {
+        Kesatria: {
+          desc: 'Tangguh dalam pertempuran jarak dekat & tahan banting.',
+          icon: '⚔️',
+          stats: { STR: 15, DEX: 11, INT: 9, CHA: 12 },
+          hp: 32,
+          gold: 18,
+          items: [
+            { id: 'pedang_besi', name: 'Pedang Besi Retak', type: 'gear', desc: 'Bilahan tua yang masih tajam.' },
+            { id: 'ramuan_kecil', name: 'Ramuan Penyembuh', type: 'consumable', heal: 12, qty: 2, desc: 'Memulihkan 12 HP saat diminum.' },
+            { id: 'lentera_minyak', name: 'Lentera Minyak', type: 'gear', desc: 'Menerangi sudut gelap ruang bawah tanah.' }
+          ]
+        },
+        Pengelana: {
+          desc: 'Cepat, tajam mengamati jejak, dan ahli bertahan hidup.',
+          icon: '🏹',
+          stats: { STR: 11, DEX: 15, INT: 12, CHA: 10 },
+          hp: 26,
+          gold: 20,
+          items: [
+            { id: 'busur_pendek', name: 'Busur Pendek', type: 'gear', desc: 'Ringan dan akurat di ruang sempit.' },
+            { id: 'ramuan_kecil', name: 'Ramuan Penyembuh', type: 'consumable', heal: 12, qty: 2, desc: 'Memulihkan 12 HP saat diminum.' },
+            { id: 'roti_kering', name: 'Roti Kering', type: 'consumable', heal: 6, qty: 2, desc: 'Bekal sederhana. Pulihkan 6 HP.' }
+          ]
+        },
+        Penyihir: {
+          desc: 'Menguasai rune kuno, misteri arkan, dan wawasan luas.',
+          icon: '🔮',
+          stats: { STR: 8, DEX: 11, INT: 16, CHA: 13 },
+          hp: 22,
+          gold: 22,
+          items: [
+            { id: 'tongkat_ek', name: 'Tongkat Kayu Ek', type: 'gear', desc: 'Berdenyar lembut dekat sihir.' },
+            { id: 'ramuan_kecil', name: 'Ramuan Penyembuh', type: 'consumable', heal: 12, qty: 2, desc: 'Memulihkan 12 HP saat diminum.' },
+            { id: 'jimat_rune', name: 'Jimat Rune Retak', type: 'gear', desc: 'Menghangat bila bahaya mendekat.' }
+          ]
+        },
+        Pencuri: {
+          desc: 'Lihai membujuk, licin menyelinap, dan peka pada koin.',
+          icon: '🗡️',
+          stats: { STR: 10, DEX: 15, INT: 12, CHA: 14 },
+          hp: 24,
+          gold: 28,
+          items: [
+            { id: 'belati_kembar', name: 'Belati Kembar', type: 'gear', desc: 'Mudah disembunyikan di balik jubah.' },
+            { id: 'kunci_palsu', name: 'Kawat Pembuka Kunci', type: 'gear', desc: 'Berguna untuk pintu dan peti terkunci.' },
+            { id: 'ramuan_kecil', name: 'Ramuan Penyembuh', type: 'consumable', heal: 12, qty: 1, desc: 'Memulihkan 12 HP saat diminum.' }
+          ]
+        }
+      };
+
+      // =========================================================
+      // DUNIA & ADEGAN LOKAL (OFFLINE STORY ENGINE)
+      // =========================================================
+      const LOCATIONS = {
+        aula_utama: {
+          name: 'Aula Utama Kedai',
+          desc: 'Aroma kayu bakar, bir hitam hangat, dan hujan malam memenuhi aula. Lentera gantung berayun pelan di atas meja-meja tua. Di balik meja bar berdiri Greg sang penjaga kedai sambil mengelap gelas perak yang mulai pudar.',
+          choices: [
+            { label: 'Bujuk Greg bercerita soal ruang bawah tanah', stat: 'CHA', dc: 12, id: 'greg_talk' },
+            { label: 'Amati meja sudut yang gelap', stat: 'INT', dc: 11, id: 'observe_corner' },
+            { label: 'Pergi ke Meja Penjaga Rahasia', goto: 'meja_rahasia' },
+            { label: 'Keluar ke Pasar Malam di Luar', goto: 'pasar_malam' }
+          ]
+        },
+        meja_rahasia: {
+          name: 'Meja Penjaga Rahasia',
+          desc: 'Di sudut paling remang, Lyra sang penyihir keliling duduk di depan gulungan perkamen penuh rune biru pucat. Di sebelah kursinya terdapat pintu besi kecil menuju Ruang Bawah Tanah.',
+          choices: [
+            { label: 'Periksa rune kuno bersama Lyra', stat: 'INT', dc: 12, id: 'lyra_rune' },
+            { label: 'Selipkan koin untuk informasi cepat', stat: 'DEX', dc: 12, id: 'lyra_coin' },
+            { label: 'Turun ke Ruang Bawah Tanah', goto: 'bawah_tanah' },
+            { label: 'Kembali ke Aula Utama Kedai', goto: 'aula_utama' }
+          ]
+        },
+        bawah_tanah: {
+          name: 'Ruang Bawah Tanah',
+          desc: 'Udara lembap dan dingin menyergap begitu langkahmu menuruni tangga batu. Tong-tong bir raksasa berjajar di samping sebuah peti besi berkarat. Di bayangan terdengar desis tikus raksasa atau sesuatu yang lebih lapar.',
+          choices: [
+            { label: 'Bongkar peti besi berkarat', stat: 'DEX', dc: 13, id: 'cellar_chest' },
+            { label: 'Hadapi bayangan yang menggeram', stat: 'STR', dc: 13, id: 'cellar_fight' },
+            { label: 'Naik kembali ke Meja Penjaga Rahasia', goto: 'meja_rahasia' }
+          ]
+        },
+        pasar_malam: {
+          name: 'Pasar Malam di Luar',
+          desc: 'Hujan telah reda menjadi gerimis tipis. Lentera-lentera kertas menerangi kios Borin si Pandai Besi yang masih memukul baja panas. Asap arang dan suara pedagang rempah memenuhi lorong berbatu.',
+          choices: [
+            { label: 'Tawar Ramuan Penyembuh dari Borin (8G)', stat: 'CHA', dc: 11, id: 'borin_buy' },
+            { label: 'Bantu Borin mengangkat anvil berat', stat: 'STR', dc: 12, id: 'borin_help' },
+            { label: 'Masuk kembali ke Aula Utama Kedai', goto: 'aula_utama' }
+          ]
+        }
+      };
+
+      const NPC_TEMPLATES = {
+        npc_greg: {
+          name: 'Greg Tua',
+          role: 'Penjaga Kedai',
+          location: 'aula_utama',
+          status: 'alive',
+          reputation: { score: 0, scale: '-100..100', tier: 'neutral', trust: 50, fear: 5 },
+          voice_style: 'Serak, hangat namun waspada, sering menyeka gelas perak',
+          secrets_known_by_player: [],
+          episodic_memories: []
+        },
+        npc_lyra: {
+          name: 'Lyra',
+          role: 'Penyihir Keliling',
+          location: 'meja_rahasia',
+          status: 'alive',
+          reputation: { score: 0, scale: '-100..100', tier: 'neutral', trust: 40, fear: 10 },
+          voice_style: 'Tenang, misterius, berbicara dengan sindiran rune',
+          secrets_known_by_player: [],
+          episodic_memories: []
+        },
+        npc_borin: {
+          name: 'Borin',
+          role: 'Pandai Besi Pasar Malam',
+          location: 'pasar_malam',
+          status: 'alive',
+          reputation: { score: 5, scale: '-100..100', tier: 'neutral', trust: 55, fear: 15 },
+          voice_style: 'Keras, blak-blakan, menghargai kerja keras dan koin jujur',
+          secrets_known_by_player: [],
+          episodic_memories: []
+        }
+      };
+
+      // =========================================================
+      // STATE PERMAINAN & UNDO STACK
+      // =========================================================
+      let state = null;
+      let undoStack = [];
+      let isRolling = false;
+      let selectedClass = 'Kesatria';
+      let activeInspectorTab = 'npcs';
+
+      const $ = (id) => document.getElementById(id);
+      const clone = (obj) => JSON.parse(JSON.stringify(obj));
+      const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
+
+      function calcMod(val) { return Math.floor((val - 10) / 2); }
+      function fmtMod(m) { return m >= 0 ? `+${m}` : `${m}`; }
+
+      function computeRepTier(score) {
+        if (score >= 50) return 'revered';
+        if (score >= 15) return 'friendly';
+        if (score <= -50) return 'hostile';
+        if (score <= -15) return 'suspicious';
+        return 'neutral';
+      }
+
+      function tierLabelId(tier) {
+        return {
+          revered: 'Sekutu Dekat',
+          friendly: 'Ramah',
+          neutral: 'Netral',
+          suspicious: 'Waspada',
+          hostile: 'Bermusuhan'
+        }[tier] || 'Netral';
+      }
+
+      // Toast helper
+      function showToast(msg, type = 'info') {
+        const el = document.createElement('div');
+        const colors = {
+          info: 'border-amber-600/50 bg-[#251d17] text-amber-100',
+          success: 'border-emerald-600/50 bg-emerald-950/90 text-emerald-100',
+          danger: 'border-rose-600/50 bg-rose-950/90 text-rose-100'
+        };
+        el.className = `pointer-events-auto rounded-xl border px-4 py-2.5 text-xs font-medium shadow-xl transition-all duration-300 ${colors[type] || colors.info}`;
+        el.textContent = msg;
+        $('toast-container').appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          setTimeout(() => el.remove(), 300);
+        }, 2600);
+      }
+
+      // Modal konfirmasi kustom
+      function askConfirm(title, message, onOk) {
+        $('confirm-title').textContent = title;
+        $('confirm-message').textContent = message;
+        $('confirm-modal').classList.remove('hidden');
+        $('confirm-modal').classList.add('flex');
+
+        const cleanup = () => {
+          $('confirm-modal').classList.add('hidden');
+          $('confirm-modal').classList.remove('flex');
+          $('confirm-ok').onclick = null;
+          $('confirm-cancel').onclick = null;
+        };
+        $('confirm-cancel').onclick = cleanup;
+        $('confirm-ok').onclick = () => { cleanup(); onOk(); };
+      }
+
+      // =========================================================
+      // PENYIMPANAN LOKAL (AUTO-SAVE, UNDO, EKSPOR, IMPOR)
+      // =========================================================
+      function saveGame(silent = true) {
+        if (!state) return;
+        try {
+          state.updated_at = new Date().toISOString();
+          localStorage.setItem(SAVE_KEY, JSON.stringify({ state, undoStack }));
+          if (!silent) showToast('Permainan & memori kanonik disimpan.', 'success');
+        } catch {
+          showToast('Gagal menyimpan: penyimpanan penuh.', 'danger');
+        }
+      }
+
+      function loadGame() {
+        try {
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.state && parsed.state.player) {
+            undoStack = Array.isArray(parsed.undoStack) ? parsed.undoStack.slice(-MAX_UNDO) : [];
+            return parsed.state;
+          }
+          return null;
+        } catch {
+          return null;
+        }
+      }
+
+      function pushUndoSnapshot() {
+        if (!state) return;
+        undoStack.push(clone(state));
+        if (undoStack.length > MAX_UNDO) undoStack.shift();
+      }
+
+      function undoTurn() {
+        if (!undoStack.length || isRolling) return;
+        state = undoStack.pop();
+        saveGame(true);
+        renderAll();
+        showToast('Giliran berhasil dibatalkan (Undo Turn).', 'info');
+      }
+
+      function exportSave() {
+        if (!state) return;
+        const blob = new Blob([JSON.stringify({ schema_version: state.schema_version, state, undoStack }, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `kedai-lentera-${state.player.name.toLowerCase().replace(/\s+/g, '_')}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('File save (.json) berhasil diekspor.', 'success');
+      }
+
+      function importSaveFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const parsed = JSON.parse(e.target.result);
+            const candidate = parsed.state || parsed;
+            const valid = validateCanonicalState(candidate);
+            if (!valid.ok) throw new Error(valid.reason);
+            pushUndoSnapshot();
+            state = candidate;
+            undoStack = Array.isArray(parsed.undoStack) ? parsed.undoStack.slice(-MAX_UNDO) : undoStack;
+            saveGame(true);
+            enterGame();
+            showToast(`Memori "${state.player.name}" berhasil dimuat!`, 'success');
+          } catch (err) {
+            showToast(`Impor gagal: ${err.message}`, 'danger');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      // =========================================================
+      // VALIDATOR & STATE PATCH REDUCER AMAN
+      // =========================================================
+      function validateCanonicalState(obj) {
+        if (!obj || typeof obj !== 'object') return { ok: false, reason: 'Bukan objek JSON.' };
+        if (!obj.player || !obj.player.stats || !obj.player.hp) return { ok: false, reason: 'Struktur player tidak lengkap.' };
+        if (!obj.world_state || !obj.world_state.locations) return { ok: false, reason: 'Struktur world_state tidak lengkap.' };
+        if (!obj.npcs || typeof obj.npcs !== 'object') return { ok: false, reason: 'Struktur npcs tidak valid.' };
+        if (!Array.isArray(obj.canon_facts) || !Array.isArray(obj.recent_log)) return { ok: false, reason: 'canon_facts/recent_log harus array.' };
+        return { ok: true };
+      }
+
+      function compressRollingSummary(force = false) {
+        if (!state) return false;
+        const unsummarized = state.recent_log.filter(entry => !entry.summarized);
+        if (!force && unsummarized.length < 6) return false;
+        if (!unsummarized.length) return false;
+
+        const highlights = unsummarized
+          .slice(-8)
+          .map(e => `${e.actor === 'player' ? state.player.name : 'GM'}: ${String(e.text || '').slice(0, 85)}`)
+          .join(' | ');
+
+        const prevText = state.rolling_summary.text ? `${state.rolling_summary.text} ` : '';
+        state.rolling_summary.text = `${prevText}[T${state.turn_count}] ${highlights}`.slice(-900);
+        state.rolling_summary.covers_turns = `1-${state.turn_count}`;
+        state.recent_log.forEach(entry => { entry.summarized = true; });
+        return true;
+      }
+
+      function applyStatePatch(patch = {}, actionMeta = {}) {
+        if (!state || !patch || typeof patch !== 'object') return;
+        pushUndoSnapshot();
+
+        state.turn_count += 1;
+        const p = state.player;
+        const pd = patch.player_delta || {};
+
+        // 1. Clamp HP & Gold
+        if (typeof pd.hp === 'number') {
+          const clampedHpDelta = clamp(pd.hp, -p.hp.max, p.hp.max);
+          p.hp.current = clamp(p.hp.current + clampedHpDelta, 0, p.hp.max);
+        }
+        if (typeof pd.gold === 'number') {
+          p.gold = Math.max(0, p.gold + clamp(pd.gold, -500, 500));
+        }
+
+        // 2. Inventory add/remove dengan validasi ID
+        if (Array.isArray(pd.add_items)) {
+          pd.add_items.forEach((item) => {
+            if (!item || !item.id || !item.name) return;
+            if (item.type === 'consumable') {
+              const found = p.inventory.find(i => i.id === item.id);
+              if (found) {
+                found.qty = (found.qty || 1) + (item.qty || 1);
+                return;
+              }
+            }
+            p.inventory.push({ ...item, qty: item.qty || 1, tags: Array.isArray(item.tags) ? item.tags : [] });
+          });
+        }
+        if (Array.isArray(pd.remove_item_ids)) {
+          pd.remove_item_ids.forEach((id) => {
+            const idx = p.inventory.findIndex(i => i.id === id);
+            if (idx === -1) return;
+            if ((p.inventory[idx].qty || 1) > 1) p.inventory[idx].qty -= 1;
+            else p.inventory.splice(idx, 1);
+          });
+        }
+
+        // 3. Conditions
+        p.conditions = Array.isArray(p.conditions) ? p.conditions : [];
+        if (Array.isArray(pd.add_conditions)) {
+          pd.add_conditions.forEach(c => { if (c && !p.conditions.includes(c)) p.conditions.push(c); });
+        }
+        if (Array.isArray(pd.remove_conditions)) {
+          p.conditions = p.conditions.filter(c => !pd.remove_conditions.includes(c));
+        }
+
+        // 4. World flags, cuaca, ancaman, lokasi
+        const ws = state.world_state;
+        if (patch.world_flags_set && typeof patch.world_flags_set === 'object') {
+          Object.entries(patch.world_flags_set).forEach(([k, v]) => { ws.active_flags[k] = Boolean(v); });
+        }
+        if (patch.weather) ws.weather = String(patch.weather);
+        if (patch.time_of_day) ws.time_of_day = String(patch.time_of_day);
+        if (typeof patch.threat_level === 'number') ws.threat_level = clamp(patch.threat_level, 1, 5);
+        if (patch.goto_location && ws.locations[patch.goto_location]) {
+          ws.current_location = patch.goto_location;
+          ws.locations[patch.goto_location].discovered = true;
+        }
+
+        // 5. Canon facts
+        if (Array.isArray(patch.new_canon_facts)) {
+          patch.new_canon_facts.forEach((fact) => {
+            if (fact && !state.canon_facts.includes(fact)) state.canon_facts.push(fact);
+          });
+        }
+
+        // 6. NPC updates (clamp -25..+25, validasi NPC ID, episodic_memories)
+        if (Array.isArray(patch.npc_updates)) {
+          patch.npc_updates.forEach((upd) => {
+            if (!upd || !upd.npc_id || !state.npcs[upd.npc_id]) return;
+            const npc = state.npcs[upd.npc_id];
+            const delta = clamp(Number(upd.reputation_delta || 0), -25, 25);
+            npc.reputation.score = clamp(npc.reputation.score + delta, -100, 100);
+            npc.reputation.tier = computeRepTier(npc.reputation.score);
+            npc.reputation.trust = clamp(npc.reputation.trust + Math.round(delta * 0.8), 0, 100);
+            npc.reputation.fear = clamp(npc.reputation.fear + (delta < 0 ? Math.abs(Math.round(delta * 0.5)) : -2), 0, 100);
+
+            if (Array.isArray(upd.secrets_revealed)) {
+              upd.secrets_revealed.forEach((sec) => {
+                if (sec && !npc.secrets_known_by_player.includes(sec)) npc.secrets_known_by_player.push(sec);
+              });
+            }
+
+            if (upd.new_memory && upd.new_memory.summary) {
+              npc.episodic_memories.unshift({
+                turn: state.turn_count,
+                summary: String(upd.new_memory.summary),
+                emotional_tag: String(upd.new_memory.emotional_tag || 'catatan'),
+                importance: clamp(Number(upd.new_memory.importance || 2), 1, 5)
+              });
+              if (npc.episodic_memories.length > 15) npc.episodic_memories.length = 15;
+            }
+          });
+        }
+
+        // 7. Quest updates
+        if (Array.isArray(patch.quest_updates)) {
+          patch.quest_updates.forEach((qu) => {
+            const q = ws.quests.find(item => item.id === qu.id);
+            if (!q) return;
+            if (qu.status) q.status = qu.status;
+            if (qu.objective) q.objective = qu.objective;
+            if (qu.clue && !q.clues_found.includes(qu.clue)) q.clues_found.push(qu.clue);
+          });
+        }
+
+        // 8. Penyelamatan HP 0
+        if (p.hp.current === 0) {
+          p.hp.current = 6;
+          p.gold = Math.max(0, p.gold - 4);
+          state.recent_log.push({
+            turn: state.turn_count,
+            actor: 'gm',
+            kind: 'danger',
+            text: 'Pandanganmu menggelap. Greg menyeretmu ke kursi terdekat dan membasuh wajahmu (+6 HP, -4 Emas biaya obat).',
+            summarized: false
+          });
+        }
+
+        // 9. Catat recent_log & kompresi otomatis tiap 6 giliran
+        if (actionMeta.text) {
+          state.recent_log.push({
+            turn: state.turn_count,
+            actor: actionMeta.actor || 'gm',
+            kind: actionMeta.kind || 'story',
+            meta: actionMeta.meta || '',
+            text: actionMeta.text,
+            summarized: false
+          });
+          if (state.recent_log.length > 80) state.recent_log.shift();
+        }
+
+        if (compressRollingSummary(false)) {
+          showToast(`Ringkasan memori dikompresi otomatis (Turn ${state.turn_count}).`, 'info');
+        }
+
+        saveGame(true);
+      }
+
+      function buildCompressedGMPrompt() {
+        const topMemories = {};
+        Object.entries(state.npcs).forEach(([id, npc]) => {
+          topMemories[id] = {
+            name: npc.name,
+            tier: npc.reputation.tier,
+            score: npc.reputation.score,
+            memories: [...npc.episodic_memories].sort((a, b) => b.importance - a.importance).slice(0, 3)
+          };
+        });
+
+        const snapshot = {
+          turn: state.turn_count,
+          player: { name: state.player.name, cls: state.player.cls, hp: state.player.hp, gold: state.player.gold, conditions: state.player.conditions },
+          world: {
+            location: state.world_state.current_location,
+            time: state.world_state.time_of_day,
+            weather: state.world_state.weather,
+            threat: state.world_state.threat_level,
+            flags: state.world_state.active_flags
+          },
+          npcs: topMemories,
+          canon_facts: state.canon_facts.slice(-6),
+          rolling_summary: state.rolling_summary.text
+        };
+
+        return [
+          'Kamu adalah Game Master untuk Kedai Lentera Retak. Patuhi JSON kanonik di bawah sebagai satu-satunya kebenaran.',
+          'Kembalikan HANYA JSON valid dengan { narration, choices, state_patch } (reputation_delta -25..25).',
+          JSON.stringify(snapshot, null, 2)
+        ].join('\n\n');
+      }
+
+      function loadGame() {
+        try {
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return null;
+          return JSON.parse(raw);
+        } catch {
+          return null;
+        }
+      }
+
+      function exportSave() {
+        if (!state) return;
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `kedai-lentera-${state.char.name.toLowerCase().replace(/\s+/g, '_')}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('File save (.json) berhasil diekspor.', 'success');
+      }
+
+      function importSaveFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const parsed = JSON.parse(e.target.result);
+            if (!parsed || !parsed.char || !parsed.location || !Array.isArray(parsed.log)) {
+              throw new Error('Struktur save tidak valid.');
+            }
+            state = parsed;
+            saveGame(true);
+            enterGame();
+            showToast(`Save "${state.char.name}" berhasil dimuat!`, 'success');
+          } catch {
+            showToast('File .json tidak valid atau rusak.', 'danger');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      // =========================================================
+      // LOGIKA CHARACTER CREATOR
+      // =========================================================
+      function renderCreatorClasses() {
+        const grid = $('class-grid');
+        grid.innerHTML = '';
+        Object.entries(CLASSES).forEach(([clsName, info]) => {
+          const active = clsName === selectedClass;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `text-left rounded-2xl border p-3.5 transition cursor-pointer ${
+            active
+              ? 'border-amber-500 bg-amber-950/35 shadow-[0_0_15px_rgba(245,158,11,0.12)]'
+              : 'border-[#46372a] bg-[#17120e] hover:border-amber-700/60'
+          }`;
+          btn.innerHTML = `
+            <div class="flex items-center gap-2 mb-1">
+              <span class="text-lg">${info.icon}</span>
+              <span class="font-display font-bold text-sm ${active ? 'text-amber-300' : 'text-stone-200'}">${clsName}</span>
+            </div>
+            <p class="text-xs text-stone-400 leading-snug">${info.desc}</p>
+          `;
+          btn.onclick = () => {
+            selectedClass = clsName;
+            renderCreatorClasses();
+            updateCreatorPreview();
+          };
+          grid.appendChild(btn);
+        });
+      }
+
+      function computeInitialStats(raceName, className) {
+        const race = RACES[raceName];
+        const cls = CLASSES[className];
+        const stats = {};
+        ['STR', 'DEX', 'INT', 'CHA'].forEach((k) => {
+          stats[k] = cls.stats[k] + race.bonus[k];
+        });
+        return { stats, maxHp: cls.hp + race.hpBonus };
+      }
+
+      function updateCreatorPreview() {
+        const raceName = $('char-race').value;
+        const { stats, maxHp } = computeInitialStats(raceName, selectedClass);
+        const cls = CLASSES[selectedClass];
+
+        $('preview-hp').textContent = `HP: ${maxHp} / ${maxHp}`;
+        $('preview-stats').innerHTML = ['STR', 'DEX', 'INT', 'CHA'].map((k) => `
+          <div class="rounded-xl border border-[#3b2f24] bg-[#1f1914] py-2">
+            <div class="text-[10px] font-semibold text-stone-400">${k}</div>
+            <div class="font-mono-num text-base font-bold text-amber-300">${stats[k]}</div>
+            <div class="font-mono-num text-[10px] text-stone-400">${fmtMod(calcMod(stats[k]))}</div>
+          </div>
+        `).join('');
+        $('preview-items').innerHTML = `<span class="text-amber-300/90 font-semibold">Item awal:</span> ${cls.items.map(i => i.qty > 1 ? `${i.name} (x${i.qty})` : i.name).join(', ')} • <span class="text-amber-300">${cls.gold} Emas</span>`;
+      }
+
+      // =========================================================
+      // SISTEM DADU d20 BERANIMASI
+      // =========================================================
+      function rollD20(statKey, dc, label) {
+        return new Promise((resolve) => {
+          if (isRolling) return;
+          isRolling = true;
+
+          const mod = statKey ? calcMod(state.char.stats[statKey]) : 0;
+          const overlay = $('dice-overlay');
+          const box = $('dice-box');
+          const numEl = $('dice-number');
+          const breakEl = $('dice-breakdown');
+          const statusEl = $('dice-status');
+
+          $('dice-check-label').textContent = label || (statKey ? `Ujian ${statKey} (DC ${dc})` : 'Lemparan Dadu d20 Bebas');
+          statusEl.textContent = '';
+          breakEl.textContent = 'Mengocok dadu...';
+          overlay.classList.remove('hidden');
+          overlay.classList.add('flex');
+          box.classList.add('dice-rolling');
+
+          let ticks = 0;
+          const interval = setInterval(() => {
+            numEl.textContent = Math.floor(Math.random() * 20) + 1;
+            ticks++;
+            if (ticks >= 10) {
+              clearInterval(interval);
+              box.classList.remove('dice-rolling');
+
+              const raw = Math.floor(Math.random() * 20) + 1;
+              const total = raw + mod;
+              numEl.textContent = raw;
+
+              let outcome = 'neutral';
+              let statusText = `Hasil Akhir: ${raw}`;
+
+              if (statKey && dc !== null) {
+                breakEl.textContent = `d20 (${raw}) ${fmtMod(mod)} ${statKey} = ${total} (Target DC ${dc})`;
+                if (raw === 1) {
+                  outcome = 'crit_fail';
+                  statusText = 'CRITICAL FAILURE! (1)';
+                  statusEl.className = 'font-display text-lg font-bold tracking-wide text-rose-400';
+                } else if (raw === 20) {
+                  outcome = 'crit_success';
+                  statusText = 'CRITICAL SUCCESS! (20)';
+                  statusEl.className = 'font-display text-lg font-bold tracking-wide text-amber-300';
+                } else if (total >= dc) {
+                  outcome = 'success';
+                  statusText = 'BERHASIL!';
+                  statusEl.className = 'font-display text-lg font-bold tracking-wide text-emerald-400';
+                } else {
+                  outcome = 'fail';
+                  statusText = 'GAGAL...';
+                  statusEl.className = 'font-display text-lg font-bold tracking-wide text-rose-300';
+                }
+              } else {
+                breakEl.textContent = `Lemparan murni d20`;
+                statusEl.className = 'font-display text-lg font-bold tracking-wide text-amber-300';
+              }
+
+              statusEl.textContent = statusText;
+
+              setTimeout(() => {
+                overlay.classList.add('hidden');
+                overlay.classList.remove('flex');
+                isRolling = false;
+                resolve({ raw, mod, total, outcome });
+              }, 950);
+            }
+          }, 55);
+        });
+      }
+
+      // =========================================================
+      // HELPER PERUBAHAN STATE & NARASI
+      // =========================================================
+      function addLog(kind, text, meta = '') {
+        state.log.push({ kind, text, meta, ts: Date.now() });
+        if (state.log.length > 80) state.log.shift();
+        renderLog();
+      }
+
+      function addItem(item) {
+        if (item.type === 'consumable') {
+          const existing = state.inventory.find(i => i.id === item.id);
+          if (existing) {
+            existing.qty = (existing.qty || 1) + (item.qty || 1);
+            return;
+          }
+        }
+        state.inventory.push({ ...item, qty: item.qty || 1 });
+      }
+
+      function changeHp(delta) {
+        state.char.hp = Math.max(0, Math.min(state.char.maxHp, state.char.hp + delta));
+        if (state.char.hp === 0) {
+          addLog('danger', 'Pandanganmu menggelap. Greg segera menyeretmu ke kursi terdekat dan membasuh wajahmu dengan air hangat. Kamu pulih dengan 6 HP, namun kehilangan 4 Emas sebagai biaya obat.');
+          state.char.hp = 6;
+          state.char.gold = Math.max(0, state.char.gold - 4);
+        }
+      }
+
+      function getRepLabel(rep) {
+        if (rep >= 6) return `Terpercaya (+${rep})`;
+        if (rep >= 2) return `Ramah (+${rep})`;
+        if (rep <= -3) return `Dicurigai (${rep})`;
+        return `Netral (${rep})`;
+      }
+
+      function moveTo(locId) {
+        const loc = LOCATIONS[locId];
+        const nextWeather = locId === 'pasar_malam' ? 'Gerimis Tipis' : 'Hujan Malam';
+        const nextThreat = locId === 'bawah_tanah' ? 3 : (locId === 'pasar_malam' ? 2 : 1);
+        applyStatePatch(
+          {
+            goto_location: locId,
+            weather: nextWeather,
+            threat_level: nextThreat,
+            new_canon_facts: locId === 'bawah_tanah' ? ['Tangga batu menuju ruang bawah tanah menyimpan peti besi berkarat.'] : []
+          },
+          { actor: 'gm', kind: 'scene', meta: `Memasuki ${loc.name}`, text: loc.desc }
+        );
+        renderAll();
+      }
+
+      // =========================================================
+      // RESOLUSI AKSI CEPAT (MEMICU STATE_PATCH NYATA)
+      // =========================================================
+      async function handleChoice(choice) {
+        if (choice.goto) {
+          moveTo(choice.goto);
+          return;
+        }
+
+        const res = await rollD20(choice.stat, choice.dc, `[${choice.stat} - DC ${choice.dc}] ${choice.label}`);
+        const rollMeta = `🎲 ${choice.stat} d20(${res.raw})${fmtMod(res.mod)}=${res.total} vs DC ${choice.dc}`;
+        const success = res.outcome === 'success' || res.outcome === 'crit_success';
+        const crit = res.outcome === 'crit_success';
+        const critFail = res.outcome === 'crit_fail';
+
+        const flags = state.world_state.active_flags;
+        const patch = { player_delta: {}, npc_updates: [], quest_updates: [], new_canon_facts: [] };
+        let kind = success ? 'success' : 'fail';
+        let text = '';
+
+        switch (choice.id) {
+          case 'greg_talk':
+            if (success) {
+              patch.world_flags_set = { got_cellar_key: true };
+              patch.player_delta.gold = crit ? 6 : 0;
+              if (!flags.got_cellar_key) {
+                patch.player_delta.add_items = [{ id: 'kunci_besi', name: 'Kunci Besi Tua', type: 'gear', tags: ['quest'], desc: 'Membuka peti di Ruang Bawah Tanah.' }];
+              }
+              patch.quest_updates.push({ id: 'q_peti', objective: 'Buka peti besi berkarat di Ruang Bawah Tanah dengan Kunci Besi Tua.', clue: 'Greg menyimpan kunci peti sejak badai tahun lalu.' });
+              patch.npc_updates.push({
+                npc_id: 'npc_greg',
+                reputation_delta: crit ? 14 : 8,
+                secrets_revealed: ['Greg pernah menyembunyikan pusaka kedai di ruang bawah.'],
+                new_memory: { summary: 'Pemain membujuknya dengan jujur soal ruang bawah.', emotional_tag: 'percaya', importance: 4 }
+              });
+              text = `Greg mencondongkan tubuh dan berbisik. "Bawa kunci tua ini ke bawah." ${crit ? 'Ia menyelipkan 6 Emas.' : ''}`;
+            } else {
+              patch.npc_updates.push({
+                npc_id: 'npc_greg',
+                reputation_delta: critFail ? -12 : -5,
+                new_memory: { summary: critFail ? 'Pemain bersikap kasar saat menanyai ruang bawah.' : 'Pemain gagal meyakinkan Greg.', emotional_tag: 'waspada', importance: 3 }
+              });
+              text = `Greg mendengus sambil mengelap gelas. ${critFail ? 'Suasana meja menegang.' : 'Cerita tidak datang gratis.'}`;
+            }
+            break;
+
+          case 'observe_corner':
+            if (success) {
+              const found = crit ? 10 : 5;
+              patch.player_delta.gold = found;
+              patch.new_canon_facts.push('Ada celah papan lantai di sudut aula yang sering dipakai menyelipkan koin.');
+              text = `Kamu menemukan ${found} Emas terjatuh di bawah meja kayu retak.`;
+            } else {
+              text = 'Hanya debu, jelaga lentera, dan gelas dingin yang kamu temukan.';
+            }
+            break;
+
+          case 'lyra_rune':
+            if (success) {
+              patch.world_flags_set = { rune_solved: true };
+              patch.player_delta.add_items = [{ id: 'ramuan_kecil', name: 'Ramuan Penyembuh', type: 'consumable', heal: 12, qty: 1, tags: ['heal'], desc: 'Memulihkan 12 HP saat diminum.' }];
+              patch.npc_updates.push({
+                npc_id: 'npc_lyra',
+                reputation_delta: crit ? 15 : 9,
+                secrets_revealed: ['Rune di ruang bawah adalah segel pertahanan milik Lyra.'],
+                new_memory: { summary: 'Pemain membaca rune kuno dengan tepat.', emotional_tag: 'terkesan', importance: 4 }
+              });
+              text = 'Kamu mengenali pola rune yang terputus. Lyra memberimu satu Ramuan Penyembuh.';
+            } else {
+              patch.player_delta.hp = critFail ? -6 : -2;
+              patch.npc_updates.push({
+                npc_id: 'npc_lyra',
+                reputation_delta: -4,
+                new_memory: { summary: 'Pemain memicu kejutan rune secara ceroboh.', emotional_tag: 'kecewa', importance: 2 }
+              });
+              text = `Rune biru menyengat jarimu! (${patch.player_delta.hp} HP)`;
+            }
+            break;
+
+          case 'lyra_coin':
+            if (state.player.gold < 3) {
+              text = 'Kantong emasmu kurang dari 3 Emas.';
+              kind = 'fail';
+            } else {
+              patch.player_delta.gold = -3;
+              patch.npc_updates.push({
+                npc_id: 'npc_lyra',
+                reputation_delta: success ? 6 : -3,
+                new_memory: { summary: success ? 'Menyuap Lyra dengan sopan.' : 'Melempar koin terlalu kasar ke meja Lyra.', emotional_tag: success ? 'transaksional' : 'tersinggung', importance: 2 }
+              });
+              text = success
+                ? 'Lyra menerima 3 Emas: "Api lentera mengusir tikus di bawah tanah."'
+                : 'Koinmu meluncur keras; Lyra menyimpan 3 Emas tanpa sepatah kata.';
+            }
+            break;
+
+          case 'cellar_chest':
+            if (flags.chest_opened) {
+              text = 'Peti besi itu sudah kosong dan terbuka lebar.';
+              kind = 'story';
+            } else if (success || flags.got_cellar_key) {
+              const goldGain = crit ? 35 : 20;
+              patch.world_flags_set = { chest_opened: true };
+              patch.player_delta.gold = goldGain;
+              patch.player_delta.add_items = [{ id: 'medali_lentera', name: 'Medali Lentera Retak', type: 'gear', tags: ['quest'], desc: 'Pusaka tua milik kedai Greg.' }];
+              patch.quest_updates.push({ id: 'q_peti', status: 'completed', objective: 'Medali Lentera Retak ditemukan!', clue: 'Peti berisi medali & emas.' });
+              patch.npc_updates.push({
+                npc_id: 'npc_greg',
+                reputation_delta: 16,
+                new_memory: { summary: 'Mengambil kembali Medali Lentera Retak dari bawah tanah.', emotional_tag: 'berhutang_budi', importance: 5 }
+              });
+              text = `Peti terbuka! Kamu meraih Medali Lentera Retak dan ${goldGain} Emas.`;
+            } else {
+              patch.player_delta.hp = critFail ? -6 : -3;
+              text = `Jarum karat melukai tanganmu saat membuka peti! (${patch.player_delta.hp} HP)`;
+            }
+            break;
+
+          case 'cellar_fight':
+            if (success) {
+              const loot = crit ? 14 : 8;
+              patch.player_delta.gold = loot;
+              patch.npc_updates.push({ npc_id: 'npc_greg', reputation_delta: 6, new_memory: { summary: 'Mengusir hama dari ruang bawah.', emotional_tag: 'lega', importance: 3 } });
+              text = `Tikus raksasa mundur! Kamu menemukan ${loot} Emas di sarangnya.`;
+            } else {
+              patch.player_delta.hp = critFail ? -9 : -5;
+              text = `Tikus raksasa menggigit lenganmu! (${patch.player_delta.hp} HP)`;
+            }
+            break;
+
+          case 'borin_buy':
+            if (state.player.gold < 8) {
+              text = 'Emasmu kurang dari 8 G.';
+              kind = 'fail';
+            } else {
+              const price = success ? 6 : 8;
+              patch.player_delta.gold = -price;
+              patch.player_delta.add_items = [{ id: 'ramuan_kecil', name: 'Ramuan Penyembuh', type: 'consumable', heal: 12, qty: 1, tags: ['heal'], desc: 'Memulihkan 12 HP saat diminum.' }];
+              patch.npc_updates.push({ npc_id: 'npc_borin', reputation_delta: success ? 5 : 2, new_memory: { summary: `Membeli ramuan seharga ${price}G.`, emotional_tag: 'puas', importance: 2 } });
+              text = `Borin menyerahkan Ramuan Penyembuh seharga ${price} Emas.`;
+            }
+            break;
+
+          case 'borin_help':
+            if (success) {
+              patch.player_delta.gold = crit ? 12 : 7;
+              patch.npc_updates.push({ npc_id: 'npc_borin', reputation_delta: 10, new_memory: { summary: 'Membantu mengangkat anvil baja.', emotional_tag: 'menghormati', importance: 3 } });
+              text = `Borin menepuk bahumu dan memberi upah ${patch.player_delta.gold} Emas.`;
+            } else {
+              patch.player_delta.hp = -2;
+              text = 'Anvil menyerempet jarimu (-2 HP).';
+            }
+            break;
+        }
+
+        applyStatePatch(patch, { actor: 'gm', kind, meta: rollMeta, text });
+        renderAll();
+      }
+
+      // =========================================================
+      // MESIN NARASI BEBAS (OFFLINE RULE-BASED + PATCH)
+      // =========================================================
+      async function handleCustomAction(text) {
+        const clean = text.trim();
+        if (!clean) return;
+        pushUndoSnapshot();
+        state.recent_log.push({ turn: state.turn_count + 1, actor: 'player', text: clean, summarized: false });
+
+        const lower = clean.toLowerCase();
+        const patch = { player_delta: {}, npc_updates: [] };
+        let kind = 'story';
+        let meta = '';
+        let reply = '';
+
+        if (lower.includes('minum') || lower.includes('bir') || lower.includes('kopi') || lower.includes('makan')) {
+          if (state.player.gold >= 2) {
+            patch.player_delta = { gold: -2, hp: 4 };
+            patch.npc_updates.push({ npc_id: 'npc_greg', reputation_delta: 2, new_memory: { summary: 'Memesan minuman hangat di kedai.', emotional_tag: 'akrab', importance: 1 } });
+            reply = 'Greg menuangkan cangkir hangat (+4 HP, -2 Emas).';
+            kind = 'success';
+          } else {
+            reply = 'Emasmu tidak cukup untuk 2 Emas.';
+            kind = 'fail';
+          }
+        } else if (lower.includes('perapian') || lower.includes('api') || lower.includes('duduk') || lower.includes('istirahat')) {
+          patch.player_delta = { hp: 3 };
+          reply = 'Bara api memulihkan tenagamu (+3 HP).';
+          kind = 'success';
+        } else {
+          const res = await rollD20('CHA', 11, `[CHA - DC 11] ${clean}`);
+          meta = `🎲 CHA d20(${res.raw})${fmtMod(res.mod)}=${res.total} vs DC 11`;
+          const ok = res.outcome === 'success' || res.outcome === 'crit_success';
+          const targetNpc = state.world_state.current_location === 'meja_rahasia' ? 'npc_lyra' : (state.world_state.current_location === 'pasar_malam' ? 'npc_borin' : 'npc_greg');
+          patch.npc_updates.push({
+            npc_id: targetNpc,
+            reputation_delta: ok ? 4 : -2,
+            new_memory: { summary: `Aksi bebas: "${clean.slice(0, 60)}"`, emotional_tag: ok ? 'tertarik' : 'ragu', importance: 2 }
+          });
+          reply = ok ? `"${clean}" berjalan mulus dan memikat perhatian sekitar.` : `"${clean}" kurang mendapat sambutan hangat.`;
+          kind = ok ? 'success' : 'fail';
+        }
+
+        applyStatePatch(patch, { actor: 'gm', kind, meta, text: reply });
+        renderAll();
+      }
+
+      // =========================================================
+      // RENDERING ANTARMUKA & MEMORY INSPECTOR
+      // =========================================================
+      function renderLog() {
+        const container = $('story-log');
+        container.innerHTML = '';
+        state.recent_log.forEach((entry) => {
+          const div = document.createElement('div');
+          div.className = 'story-entry';
+          if (entry.kind === 'scene') {
+            div.innerHTML = `<div class="rounded-2xl border border-amber-700/35 bg-gradient-to-br from-[#261e17] to-[#1b1511] p-4 sm:p-5 shadow-md">${entry.meta ? `<div class="text-[11px] font-semibold uppercase tracking-widest text-amber-400 mb-1.5">${entry.meta}</div>` : ''}<p class="font-story text-base sm:text-lg leading-relaxed text-[#f2e8d5]">${entry.text}</p></div>`;
+          } else if (entry.actor === 'player') {
+            div.innerHTML = `<div class="flex justify-end"><div class="max-w-[85%] rounded-2xl rounded-tr-sm border border-amber-600/40 bg-amber-950/45 px-4 py-2.5 text-sm text-amber-100"><span class="text-[10px] uppercase tracking-wider text-amber-400/80 block mb-0.5">${state.player.name}</span>${entry.text}</div></div>`;
+          } else {
+            const accent = entry.kind === 'success' ? 'border-emerald-700/40 bg-emerald-950/20 text-emerald-100'
+              : (entry.kind === 'fail' || entry.kind === 'danger') ? 'border-rose-800/40 bg-rose-950/20 text-rose-100'
+              : 'border-[#3b2f24] bg-[#211a15]/70 text-stone-200';
+            div.innerHTML = `<div class="rounded-xl border px-4 py-3 ${accent}">${entry.meta ? `<div class="font-mono-num text-[11px] text-amber-300/90 mb-1">${entry.meta}</div>` : ''}<p class="font-story text-base sm:text-[17px] leading-relaxed">${entry.text}</p></div>`;
+          }
+          container.appendChild(div);
+        });
+        container.scrollTop = container.scrollHeight;
+      }
+
+      function renderSidebar() {
+        const p = state.player;
+        const greg = state.npcs.npc_greg;
+        $('ui-char-name').textContent = p.name;
+        $('ui-char-sub').textContent = `${p.race} • ${p.cls}`;
+        $('ui-hp-text').textContent = `${p.hp.current} / ${p.hp.max}`;
+        $('mobile-hp-pill').textContent = `HP ${p.hp.current}/${p.hp.max}`;
+        $('ui-hp-bar').style.width = `${Math.max(0, Math.min(100, (p.hp.current / p.hp.max) * 100))}%`;
+        $('ui-gold').textContent = `${p.gold} G`;
+        $('ui-rep').textContent = greg ? `${tierLabelId(greg.reputation.tier)} (${greg.reputation.score})` : 'Netral (0)';
+        $('ui-world-meta').textContent = `Giliran ${state.turn_count} • ${state.world_state.weather} • Ancaman ${state.world_state.threat_level}`;
+        $('btn-undo-turn').disabled = undoStack.length === 0;
+
+        if (p.bg && p.bg.trim()) {
+          $('ui-bg-wrap').classList.remove('hidden');
+          $('ui-char-bg').textContent = `"${p.bg}"`;
+        } else {
+          $('ui-bg-wrap').classList.add('hidden');
+        }
+
+        $('ui-stats-grid').innerHTML = ['STR', 'DEX', 'INT', 'CHA'].map((k) => `
+          <div class="rounded-xl border border-[#3b2f24] bg-[#231b15] px-3 py-2 flex items-center justify-between">
+            <div><div class="text-[10px] font-semibold text-stone-400">${k}</div><div class="font-mono-num text-sm font-bold text-amber-300">${p.stats[k]}</div></div>
+            <span class="font-mono-num text-xs rounded-md bg-stone-900/80 border border-stone-700/60 px-1.5 py-0.5 text-stone-200">${fmtMod(calcMod(p.stats[k]))}</span>
+          </div>
+        `).join('');
+
+        const invEl = $('ui-inventory');
+        invEl.innerHTML = '';
+        if (!p.inventory.length) {
+          invEl.innerHTML = '<p class="text-xs text-stone-500 italic">Tas kosong.</p>';
+        } else {
+          p.inventory.forEach((item) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'w-full text-left rounded-xl border border-[#3b2f24] bg-[#241c16] hover:border-amber-600/50 px-3 py-2 transition cursor-pointer';
+            btn.innerHTML = `<div class="flex items-center justify-between gap-2"><span class="text-xs font-semibold text-amber-200 truncate">${item.name}</span>${item.qty > 1 ? `<span class="font-mono-num text-[10px] text-stone-400">x${item.qty}</span>` : ''}</div><p class="text-[11px] text-stone-400 truncate">${item.desc}</p>`;
+            btn.onclick = () => {
+              if (item.type === 'consumable' && item.heal) {
+                if (p.hp.current >= p.hp.max) { showToast('HP kamu sudah penuh.', 'info'); return; }
+                applyStatePatch(
+                  { player_delta: { hp: item.heal, remove_item_ids: [item.id] } },
+                  { actor: 'gm', kind: 'success', text: `Kamu menggunakan ${item.name} (+${item.heal} HP).` }
+                );
+                renderAll();
+              } else {
+                showToast(`${item.name}: ${item.desc}`, 'info');
+              }
+            };
+            invEl.appendChild(btn);
+          });
+        }
+
+        $('ui-quests').innerHTML = state.world_state.quests.map(q => `<li class="flex gap-2"><span class="text-amber-400">${q.status === 'completed' ? '✓' : '•'}</span><span>${q.objective}</span></li>`).join('');
+      }
+
+      function renderInspector() {
+        if (!state) return;
+        $('inspector-meta').textContent = `schema ${state.schema_version} • Turn ${state.turn_count} • Undo Stack: ${undoStack.length}`;
+
+        // Tab 1: NPC & Reputasi
+        $('tab-npcs').innerHTML = Object.entries(state.npcs).map(([id, npc]) => {
+          const pct = ((npc.reputation.score + 100) / 200) * 100;
+          const memHtml = npc.episodic_memories.length
+            ? npc.episodic_memories.map(m => `<li class="text-xs text-stone-300 border-l-2 border-amber-600/50 pl-2.5"><span class="font-mono-num text-[10px] text-amber-300">[T${m.turn} • ${m.emotional_tag} • imp ${m.importance}]</span> ${m.summary}</li>`).join('')
+            : '<li class="text-xs text-stone-500 italic">Belum ada memori episodik.</li>';
+          const secHtml = npc.secrets_known_by_player.length
+            ? npc.secrets_known_by_player.map(s => `<span class="inline-block rounded-lg border border-amber-700/40 bg-amber-950/40 px-2 py-0.5 text-[11px] text-amber-200">${s}</span>`).join(' ')
+            : '<span class="text-xs text-stone-500 italic">Belum terungkap</span>';
+          return `
+            <div class="rounded-2xl border border-[#46372a] bg-[#231b15] p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div><h4 class="font-display text-base font-bold text-amber-300">${npc.name} <span class="text-xs font-sans text-stone-400">(${npc.role})</span></h4><p class="text-xs italic text-stone-400">"${npc.voice_style}"</p></div>
+                <span class="rounded-lg border border-amber-600/40 bg-[#17120e] px-2.5 py-1 font-mono-num text-xs text-amber-200">${tierLabelId(npc.reputation.tier)} (${npc.reputation.score})</span>
+              </div>
+              <div>
+                <div class="h-2 w-full rounded-full bg-stone-900 overflow-hidden border border-stone-800"><div class="h-full bg-gradient-to-r from-rose-600 via-amber-500 to-emerald-500" style="width:${pct}%"></div></div>
+                <div class="flex justify-between font-mono-num text-[10px] text-stone-400 mt-1"><span>Trust: ${npc.reputation.trust}</span><span>Fear: ${npc.reputation.fear}</span></div>
+              </div>
+              <div><div class="text-[11px] font-semibold text-stone-400 mb-1">Rahasia Diketahui</div><div class="flex flex-wrap gap-1.5">${secHtml}</div></div>
+              <div><div class="text-[11px] font-semibold text-stone-400 mb-1.5">Memori Episodik</div><ul class="space-y-1.5">${memHtml}</ul></div>
+            </div>
+          `;
+        }).join('');
+
+        // Tab 2: Dunia & Quest
+        const ws = state.world_state;
+        const flagsHtml = Object.entries(ws.active_flags).map(([k, v]) => `<span class="rounded-lg border px-2.5 py-1 font-mono-num text-xs ${v ? 'border-emerald-600/50 bg-emerald-950/40 text-emerald-200' : 'border-stone-700 bg-stone-900 text-stone-400'}">${k}: ${v}</span>`).join('');
+        const locsHtml = Object.entries(ws.locations).map(([id, l]) => `<div class="rounded-xl border border-[#3b2f24] bg-[#1b1511] p-3"><div class="flex justify-between text-xs font-semibold text-amber-200"><span>${l.name}</span><span class="font-mono-num text-[10px] text-stone-400">${id === ws.current_location ? 'AKTIF' : (l.discovered ? 'Terjelajahi' : 'Belum')}</span></div><p class="text-xs text-stone-400 mt-1">${l.state}</p></div>`).join('');
+        const questsHtml = ws.quests.map(q => `<div class="rounded-xl border border-[#3b2f24] bg-[#1b1511] p-3"><div class="flex justify-between text-xs font-bold text-amber-300"><span>${q.title}</span><span class="uppercase text-[10px] text-emerald-300">${q.status}</span></div><p class="text-xs text-stone-200 mt-1">${q.objective}</p><p class="text-[11px] text-stone-400 mt-1">Petunjuk: ${(q.clues_found || []).join(', ') || '-'}</p></div>`).join('');
+        $('tab-world').innerHTML = `
+          <div class="rounded-2xl border border-[#46372a] bg-[#231b15] p-4 space-y-2"><div class="text-xs font-semibold text-amber-300">Kondisi Dunia</div><p class="font-mono-num text-xs text-stone-300">Lokasi: ${ws.current_location} • Waktu: ${ws.time_of_day} • Cuaca: ${ws.weather} • Ancaman: ${ws.threat_level}/5</p><div class="flex flex-wrap gap-1.5 pt-1">${flagsHtml || '<span class="text-xs text-stone-500">Belum ada flag aktif.</span>'}</div></div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${locsHtml}</div>
+          <div class="space-y-2">${questsHtml}</div>
+        `;
+
+        // Tab 3: Fakta & Ringkasan
+        $('tab-facts').innerHTML = `
+          <div class="rounded-2xl border border-[#46372a] bg-[#231b15] p-4 space-y-2">
+            <div class="flex items-center justify-between gap-2"><h4 class="text-xs font-bold uppercase tracking-wider text-amber-300">Rolling Summary (${state.rolling_summary.covers_turns})</h4><button id="btn-manual-compress" class="rounded-lg border border-amber-600/50 bg-amber-950/60 hover:bg-amber-900/60 px-3 py-1 text-xs font-semibold text-amber-200 cursor-pointer">Kompres Ringkasan</button></div>
+            <p class="font-story text-base text-stone-200 leading-relaxed">${state.rolling_summary.text || 'Belum ada ringkasan terkompresi.'}</p>
+          </div>
+          <div class="rounded-2xl border border-[#46372a] bg-[#231b15] p-4 space-y-2">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-amber-300">Canon Facts</h4>
+            <ul class="space-y-1.5 text-xs text-stone-200">${state.canon_facts.map(f => `<li class="flex gap-2"><span class="text-amber-400">◆</span><span>${f}</span></li>`).join('')}</ul>
+          </div>
+        `;
+        const compressBtn = $('btn-manual-compress');
+        if (compressBtn) {
+          compressBtn.onclick = () => {
+            if (compressRollingSummary(true)) {
+              saveGame(true);
+              renderInspector();
+              showToast('Ringkasan memori diperbarui.', 'success');
+            } else {
+              showToast('Tidak ada log baru untuk dikompresi.', 'info');
+            }
+          };
+        }
+
+        // Tab 4: JSON Mentah
+        $('raw-json-editor').value = JSON.stringify(state, null, 2);
+        $('json-validation-msg').textContent = '';
+      }
+
+      function renderChoices() {
+        const locId = state.world_state.current_location;
+        const loc = LOCATIONS[locId];
+        $('ui-loc-name').textContent = loc.name;
+        $('mobile-loc-label').textContent = loc.name;
+
+        const container = $('choices-container');
+        container.innerHTML = '';
+        loc.choices.forEach((choice) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'text-left rounded-xl border border-[#46372a] bg-[#251d17] hover:bg-[#31261e] hover:border-amber-600/60 px-3.5 py-2.5 text-xs sm:text-sm text-stone-100 transition cursor-pointer flex items-center gap-2';
+          if (choice.stat) {
+            btn.innerHTML = `<span class="font-mono-num shrink-0 rounded-md bg-amber-950/70 border border-amber-700/50 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">[${choice.stat} - DC ${choice.dc}]</span><span class="leading-snug">${choice.label}</span>`;
+          } else {
+            btn.innerHTML = `<span class="shrink-0 text-amber-400">➜</span><span class="leading-snug font-medium text-amber-100">${choice.label}</span>`;
+          }
+          btn.onclick = () => handleChoice(choice);
+          container.appendChild(btn);
+        });
+      }
+
+      function renderAll() {
+        renderSidebar();
+        renderChoices();
+        renderLog();
+        if (!$('inspector-modal').classList.contains('hidden')) renderInspector();
+      }
+
+      // =========================================================
+      // RESOLUSI AKSI CEPAT
+      // =========================================================
+      async function handleChoice(choice) {
+        if (choice.goto) {
+          moveTo(choice.goto);
+          return;
+        }
+
+        const res = await rollD20(choice.stat, choice.dc, `[${choice.stat} - DC ${choice.dc}] ${choice.label}`);
+        const rollMeta = `🎲 ${choice.stat} d20(${res.raw})${fmtMod(res.mod)}=${res.total} vs DC ${choice.dc}`;
+
+        const success = res.outcome === 'success' || res.outcome === 'crit_success';
+        const crit = res.outcome === 'crit_success';
+        const critFail = res.outcome === 'crit_fail';
+
+        switch (choice.id) {
+          case 'greg_talk':
+            if (success) {
+              state.rep += crit ? 2 : 1;
+              if (!state.flags.gotCellarKey) {
+                state.flags.gotCellarKey = true;
+                state.quests[0] = 'Selidiki peti besi berkarat di Ruang Bawah Tanah.';
+                addItem({ id: 'kunci_besi', name: 'Kunci Besi Tua', type: 'gear', desc: 'Membuka peti di Ruang Bawah Tanah.' });
+                addLog('success', `Greg mencondongkan tubuh dan berbisik. "Kalau kau berani turun ke bawah tanah, bawa kunci tua ini. Ada barang yang kutinggalkan sejak badai tahun lalu." ${crit ? 'Ia juga menyelipkan 6 Emas untukmu.' : ''}`, rollMeta);
+                if (crit) state.char.gold += 6;
+              } else {
+                addLog('story', 'Greg tersenyum hangat. "Hati-hati di bawah sana. Kalau terluka, mampir saja ke pasar malam menemui Borin."', rollMeta);
+              }
+            } else {
+              addLog('fail', `Greg mendengus pelan sambil mengelap gelas. "Semua orang penasaran dengan ruang bawah tanah, kawan. Tapi cerita tidak datang gratis." ${critFail ? 'Ucapannya membuat suasana meja sekitar sedikit tegang (-1 Reputasi).' : ''}`, rollMeta);
+              if (critFail) state.rep -= 1;
+            }
+            break;
+
+          case 'observe_corner':
+            if (success) {
+              const found = crit ? 10 : 5;
+              state.char.gold += found;
+              addLog('success', `Matamu menangkap kilau koin terjatuh di bawah meja kayu retak. Kamu menemukan ${found} Emas tanpa ada yang menyadari.`, rollMeta);
+            } else {
+              addLog('fail', 'Kamu hanya melihat debu, jelaga lentera, dan sebuah gelas kosong yang sudah dingin.', rollMeta);
+            }
+            break;
+
+          case 'lyra_rune':
+            if (success) {
+              state.rep += 1;
+              if (!state.flags.runeSolved) {
+                state.flags.runeSolved = true;
+                addItem({ id: 'ramuan_kecil', name: 'Ramuan Penyembuh', type: 'consumable', heal: 12, qty: 1, desc: 'Memulihkan 12 HP saat diminum.' });
+                addLog('success', 'Kamu mengenali pola rune perlindungan yang terputus. Lyra tampak terkesan dan memberimu satu Ramuan Penyembuh sebagai tanda terima kasih.', rollMeta);
+              } else {
+                addLog('story', 'Lyra mengangguk. "Rune di bawah tanah masih aktif. Gunakan akalmu sebelum menghunus senjata."', rollMeta);
+              }
+            } else {
+              addLog('fail', `Rune biru itu berkilat tajam dan menyengat ujung jarimu! ${critFail ? '(-5 HP)' : '(-2 HP)'}`, rollMeta);
+              changeHp(critFail ? -5 : -2);
+            }
+            break;
+
+          case 'lyra_coin':
+            if (state.char.gold < 3) {
+              addLog('fail', 'Kantong emasmu tidak cukup bahkan untuk 3 Emas.', rollMeta);
+            } else if (success) {
+              state.char.gold -= 3;
+              addLog('success', 'Lyra menerima 3 Emas tanpa menoleh dan berbisik: "Tikus di bawah tanah takut pada api lentera, dan peti itu tidak sepenuhnya kosong."', rollMeta);
+            } else {
+              state.char.gold -= 3;
+              addLog('fail', 'Koinmu meluncur terlalu keras di atas meja. Lyra menatapmu tajam dan menyimpan 3 Emas itu tanpa berkata sepatah pun.', rollMeta);
+            }
+            break;
+
+          case 'cellar_chest':
+            if (state.flags.chestOpened) {
+              addLog('story', 'Peti besi itu sudah kosong dan terbuka lebar.', rollMeta);
+            } else if (success || state.flags.gotCellarKey) {
+              state.flags.chestOpened = true;
+              const goldGain = crit ? 35 : 20;
+              state.char.gold += goldGain;
+              state.rep += 2;
+              addItem({ id: 'medali_lentera', name: 'Medali Lentera Retak', type: 'gear', desc: 'Pusaka tua milik kedai Greg.' });
+              state.quests[0] = 'Selesai! Kembalikan ketenangan di Kedai Lentera Retak (Medali ditemukan).';
+              addLog('success', `Klak! Tutup peti besi terbuka. Di dalamnya terdapat Medali Lentera Retak yang berukir halus dan ${goldGain} Emas!`, rollMeta);
+            } else {
+              addLog('fail', `Jarum karat pada kunci peti melukai tanganmu saat mencoba membukanya! ${critFail ? '(-6 HP)' : '(-3 HP)'}`, rollMeta);
+              changeHp(critFail ? -6 : -3);
+            }
+            break;
+
+          case 'cellar_fight':
+            if (success) {
+              const loot = crit ? 14 : 8;
+              state.char.gold += loot;
+              state.rep += 1;
+              addLog('success', `Seekor tikus raksasa bermata merah menerjang! Seranganmu tepat sasaran dan mengusirnya ke celah batu. Kamu menemukan kantong koin tua (${loot} Emas) di sarangnya.`, rollMeta);
+            } else {
+              const dmg = critFail ? 9 : 5;
+              changeHp(-dmg);
+              addLog('fail', `Tikus raksasa itu berhasil menggigit lenganmu sebelum kabur ke kegelapan! (-${dmg} HP)`, rollMeta);
+            }
+            break;
+
+          case 'borin_buy':
+            if (state.char.gold < 8) {
+              addLog('fail', 'Borin menggeleng. "Emasmu kurang dari 8, kawan. Bantu aku dulu jika mau upah."', rollMeta);
+            } else {
+              const price = success ? 6 : 8;
+              state.char.gold -= price;
+              addItem({ id: 'ramuan_kecil', name: 'Ramuan Penyembuh', type: 'consumable', heal: 12, qty: 1, desc: 'Memulihkan 12 HP saat diminum.' });
+              addLog('success', `Borin tertawa berat dan menyerahkan satu Ramuan Penyembuh seharga ${price} Emas.`, rollMeta);
+            }
+            break;
+
+          case 'borin_help':
+            if (success) {
+              const pay = crit ? 12 : 7;
+              state.char.gold += pay;
+              state.rep += 1;
+              addLog('success', `Dengan tenaga penuh kamu mengangkat anvil baja itu ke tempatnya. Borin menepuk bahumu dan memberimu ${pay} Emas.`, rollMeta);
+            } else {
+              changeHp(-2);
+              addLog('fail', 'Anvil itu sedikit tergelincir dan menyerempet jari tanganmu (-2 HP). Borin menyuruhmu beristirahat dulu.', rollMeta);
+            }
+            break;
+        }
+
+        saveGame(true);
+        renderAll();
+      }
+
+      // =========================================================
+      // MESIN NARASI BEBAS (OFFLINE RULE-BASED)
+      // =========================================================
+      async function handleCustomAction(text) {
+        const clean = text.trim();
+        if (!clean) return;
+        addLog('player', clean);
+
+        const lower = clean.toLowerCase();
+        if (lower.includes('minum') || lower.includes('bir') || lower.includes('kopi') || lower.includes('makan')) {
+          if (state.char.gold >= 2) {
+            state.char.gold -= 2;
+            changeHp(4);
+            addLog('story', 'Greg menuangkan cangkir hangat berisi minuman rempah. Rasa lelahmu sedikit mereda (+4 HP, -2 Emas).');
+          } else {
+            addLog('fail', 'Kamu merogoh kantong, namun tidak cukup memiliki 2 Emas untuk memesan minuman.');
+          }
+        } else if (lower.includes('perapian') || lower.includes('api') || lower.includes('duduk') || lower.includes('istirahat')) {
+          changeHp(3);
+          addLog('story', 'Kamu duduk sejenak di dekat perapian. Bara api yang hangat memulihkan sedikit tenagamu (+3 HP).');
+        } else if (lower.includes('greg') || lower.includes('lyra') || lower.includes('borin')) {
+          const res = await rollD20('CHA', 11, '[CHA - DC 11] Berinteraksi dengan NPC');
+          const meta = `🎲 CHA d20(${res.raw})${fmtMod(res.mod)}=${res.total} vs DC 11`;
+          if (res.outcome === 'success' || res.outcome === 'crit_success') {
+            state.rep += 1;
+            addLog('success', 'Obrolanmu berjalan akrab. Mereka menghargai kesopanan dan rasa ingin tahumu (+1 Reputasi).', meta);
+          } else {
+            addLog('fail', 'Mereka hanya mengangguk singkat dan kembali sibuk dengan urusan masing-masing.', meta);
+          }
+        } else if (lower.includes('cari') || lower.includes('periksa') || lower.includes('amati')) {
+          const res = await rollD20('INT', 12, '[INT - DC 12] Menyelidiki sekitar');
+          const meta = `🎲 INT d20(${res.raw})${fmtMod(res.mod)}=${res.total} vs DC 12`;
+          if (res.outcome === 'success' || res.outcome === 'crit_success') {
+            state.char.gold += 3;
+            addLog('success', 'Ketelitianmu membuahkan hasil! Kamu menemukan 3 Emas terselip di sela-sela kayu.', meta);
+          } else {
+            addLog('fail', 'Tidak ada hal mencurigakan atau berharga yang tampak saat ini.', meta);
+          }
+        } else {
+          const res = await rollD20('DEX', 12, '[DEX - DC 12] Tindakan bebas');
+          const meta = `🎲 DEX d20(${res.raw})${fmtMod(res.mod)}=${res.total} vs DC 12`;
+          if (res.outcome === 'success' || res.outcome === 'crit_success') {
+            addLog('success', `Tindakanmu ("${clean}") berhasil dengan mulus dan menarik perhatian samar di sekitarmu.`, meta);
+          } else {
+            addLog('fail', `Tindakanmu ("${clean}") kurang berjalan sesuai rencana. Lentera di atas berkedip pelan seolah menertawakanmu.`, meta);
+          }
+        }
+
+        saveGame(true);
+        renderAll();
+      }
+
+      // =========================================================
+      // RENDERING ANTARMUKA
+      // =========================================================
+      function renderLog() {
+        const container = $('story-log');
+        container.innerHTML = '';
+        state.log.forEach((entry) => {
+          const div = document.createElement('div');
+          div.className = 'story-entry';
+
+          if (entry.kind === 'scene') {
+            div.innerHTML = `
+              <div class="rounded-2xl border border-amber-700/35 bg-gradient-to-br from-[#261e17] to-[#1b1511] p-4 sm:p-5 shadow-md">
+                ${entry.meta ? `<div class="text-[11px] font-semibold uppercase tracking-widest text-amber-400 mb-1.5">${entry.meta}</div>` : ''}
+                <p class="font-story text-base sm:text-lg leading-relaxed text-[#f2e8d5]">${entry.text}</p>
+              </div>
+            `;
+          } else if (entry.kind === 'player') {
+            div.innerHTML = `
+              <div class="flex justify-end">
+                <div class="max-w-[85%] rounded-2xl rounded-tr-sm border border-amber-600/40 bg-amber-950/45 px-4 py-2.5 text-sm text-amber-100">
+                  <span class="text-[10px] uppercase tracking-wider text-amber-400/80 block mb-0.5">${state.char.name}</span>
+                  ${entry.text}
+                </div>
+              </div>
+            `;
+          } else {
+            const accent = entry.kind === 'success'
+              ? 'border-emerald-700/40 bg-emerald-950/20 text-emerald-100'
+              : entry.kind === 'fail' || entry.kind === 'danger'
+              ? 'border-rose-800/40 bg-rose-950/20 text-rose-100'
+              : 'border-[#3b2f24] bg-[#211a15]/70 text-stone-200';
+            div.innerHTML = `
+              <div class="rounded-xl border px-4 py-3 ${accent}">
+                ${entry.meta ? `<div class="font-mono-num text-[11px] text-amber-300/90 mb-1">${entry.meta}</div>` : ''}
+                <p class="font-story text-base sm:text-[17px] leading-relaxed">${entry.text}</p>
+              </div>
+            `;
+          }
+          container.appendChild(div);
+        });
+        container.scrollTop = container.scrollHeight;
+      }
+
+      function renderSidebar() {
+        const c = state.char;
+        $('ui-char-name').textContent = c.name;
+        $('ui-char-sub').textContent = `${c.race} • ${c.cls}`;
+        $('ui-hp-text').textContent = `${c.hp} / ${c.maxHp}`;
+        $('mobile-hp-pill').textContent = `HP ${c.hp}/${c.maxHp}`;
+        $('ui-hp-bar').style.width = `${Math.max(0, Math.min(100, (c.hp / c.maxHp) * 100))}%`;
+        $('ui-gold').textContent = `${c.gold} G`;
+        $('ui-rep').textContent = getRepLabel(state.rep);
+
+        if (c.bg && c.bg.trim()) {
+          $('ui-bg-wrap').classList.remove('hidden');
+          $('ui-char-bg').textContent = `"${c.bg}"`;
+        } else {
+          $('ui-bg-wrap').classList.add('hidden');
+        }
+
+        $('ui-stats-grid').innerHTML = ['STR', 'DEX', 'INT', 'CHA'].map((k) => `
+          <div class="rounded-xl border border-[#3b2f24] bg-[#231b15] px-3 py-2 flex items-center justify-between">
+            <div>
+              <div class="text-[10px] font-semibold text-stone-400">${k}</div>
+              <div class="font-mono-num text-sm font-bold text-amber-300">${c.stats[k]}</div>
+            </div>
+            <span class="font-mono-num text-xs rounded-md bg-stone-900/80 border border-stone-700/60 px-1.5 py-0.5 text-stone-200">${fmtMod(calcMod(c.stats[k]))}</span>
+          </div>
+        `).join('');
+
+        const invEl = $('ui-inventory');
+        if (!state.inventory.length) {
+          invEl.innerHTML = '<p class="text-xs text-stone-500 italic">Tas kosong.</p>';
+        } else {
+          invEl.innerHTML = '';
+          state.inventory.forEach((item, idx) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'w-full text-left rounded-xl border border-[#3b2f24] bg-[#241c16] hover:border-amber-600/50 px-3 py-2 transition cursor-pointer';
+            btn.innerHTML = `
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-amber-200 truncate">${item.name}</span>
+                ${item.qty > 1 ? `<span class="font-mono-num text-[10px] text-stone-400">x${item.qty}</span>` : ''}
+              </div>
+              <p class="text-[11px] text-stone-400 truncate">${item.desc}</p>
+            `;
+            btn.onclick = () => {
+              if (item.type === 'consumable' && item.heal) {
+                if (state.char.hp >= state.char.maxHp) {
+                  showToast('HP kamu sudah penuh.', 'info');
+                  return;
+                }
+                changeHp(item.heal);
+                addLog('success', `Kamu menggunakan ${item.name} dan memulihkan ${item.heal} HP.`);
+                if (item.qty > 1) item.qty -= 1;
+                else state.inventory.splice(idx, 1);
+                saveGame(true);
+                renderAll();
+              } else {
+                showToast(`${item.name}: ${item.desc}`, 'info');
+              }
+            };
+            invEl.appendChild(btn);
+          });
+        }
+
+        $('ui-quests').innerHTML = state.quests.map(q => `<li class="flex gap-2"><span class="text-amber-400">•</span><span>${q}</span></li>`).join('');
+      }
+
+      function renderChoices() {
+        const loc = LOCATIONS[state.location];
+        $('ui-loc-name').textContent = loc.name;
+        $('mobile-loc-label').textContent = loc.name;
+
+        const container = $('choices-container');
+        container.innerHTML = '';
+        loc.choices.forEach((choice) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'text-left rounded-xl border border-[#46372a] bg-[#251d17] hover:bg-[#31261e] hover:border-amber-600/60 px-3.5 py-2.5 text-xs sm:text-sm text-stone-100 transition cursor-pointer flex items-center gap-2';
+          if (choice.stat) {
+            btn.innerHTML = `
+              <span class="font-mono-num shrink-0 rounded-md bg-amber-950/70 border border-amber-700/50 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">[${choice.stat} - DC ${choice.dc}]</span>
+              <span class="leading-snug">${choice.label}</span>
+            `;
+          } else {
+            btn.innerHTML = `
+              <span class="shrink-0 text-amber-400">➜</span>
+              <span class="leading-snug font-medium text-amber-100">${choice.label}</span>
+            `;
+          }
+          btn.onclick = () => handleChoice(choice);
+          container.appendChild(btn);
+        });
+      }
+
+      function renderAll() {
+        renderSidebar();
+        renderChoices();
+        renderLog();
+      }
+
+      function enterCreator() {
+        $('game-screen').classList.add('hidden');
+        $('game-screen').classList.remove('flex');
+        $('creator-screen').classList.remove('hidden');
+        $('creator-screen').classList.add('flex');
+        renderCreatorClasses();
+        updateCreatorPreview();
+      }
+
+      function enterGame() {
+        $('creator-screen').classList.add('hidden');
+        $('creator-screen').classList.remove('flex');
+        $('game-screen').classList.remove('hidden');
+        $('game-screen').classList.add('flex');
+        renderAll();
+      }
+
+      // =========================================================
+      // EVENT LISTENERS
+      // =========================================================
+      $('char-race').addEventListener('change', updateCreatorPreview);
+
+      $('creator-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = $('char-name').value.trim();
+        if (!name) return;
+        const race = $('char-race').value;
+        const bg = $('char-bg').value.trim();
+        const clsInfo = CLASSES[selectedClass];
+        const { stats, maxHp } = computeInitialStats(race, selectedClass);
+
+        state = {
+          schema_version: '1.0.0',
+          campaign_id: `kedai-${Date.now().toString(36)}`,
+          updated_at: new Date().toISOString(),
+          turn_count: 0,
+          player: {
+            name, race, cls: selectedClass, bg, stats,
+            hp: { current: maxHp, max: maxHp },
+            gold: clsInfo.gold,
+            conditions: [],
+            inventory: clsInfo.items.map(i => ({ ...i, tags: i.tags || [] }))
+          },
+          world_state: {
+            current_location: 'aula_utama',
+            time_of_day: 'Tengah Malam',
+            weather: 'Hujan Deras',
+            threat_level: 1,
+            active_flags: { got_cellar_key: false, rune_solved: false, chest_opened: false },
+            locations: {
+              aula_utama: { name: 'Aula Utama Kedai', discovered: true, state: 'Hangat & ramai' },
+              meja_rahasia: { name: 'Meja Penjaga Rahasia', discovered: false, state: 'Remang & ber-rune' },
+              bawah_tanah: { name: 'Ruang Bawah Tanah', discovered: false, state: 'Lembap & berkarat' },
+              pasar_malam: { name: 'Pasar Malam di Luar', discovered: false, state: 'Gerimis & berasap' }
+            },
+            quests: [
+              { id: 'q_peti', title: 'Rahasia Ruang Bawah Tanah', status: 'active', objective: 'Cari tahu rahasia di balik pintu Ruang Bawah Tanah dari Greg atau Lyra.', clues_found: [] }
+            ]
+          },
+          npcs: clone(NPC_TEMPLATES),
+          canon_facts: ['Kedai Lentera Retak berdiri di persimpangan tua yang sering diterpa badai.'],
+          rolling_summary: { covers_turns: '0', text: '' },
+          recent_log: [
+            {
+              turn: 0, actor: 'gm', kind: 'scene', meta: 'Prolog • Aula Utama Kedai',
+              text: `Selamat datang, ${name}. Hujan deras menghantam jendela Kedai Lentera Retak. ${LOCATIONS.aula_utama.desc}`,
+              summarized: false
+            }
+          ]
+        };
+        undoStack = [];
+        saveGame(true);
+        enterGame();
+        showToast(`Selamat bertualang, ${name}!`, 'success');
+      });
+
+      // Inspector controls
+      const openInspector = () => {
+        $('inspector-modal').classList.remove('hidden');
+        $('inspector-modal').classList.add('flex');
+        renderInspector();
+      };
+      const closeInspector = () => {
+        $('inspector-modal').classList.add('hidden');
+        $('inspector-modal').classList.remove('flex');
+      };
+      $('btn-open-inspector').addEventListener('click', openInspector);
+      $('btn-close-inspector').addEventListener('click', closeInspector);
+      $('btn-undo-turn').addEventListener('click', undoTurn);
+      $('btn-inspector-undo').addEventListener('click', undoTurn);
+
+      document.querySelectorAll('.inspector-tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeInspectorTab = btn.dataset.tab;
+          document.querySelectorAll('.inspector-tab').forEach(b => {
+            const active = b.dataset.tab === activeInspectorTab;
+            b.className = `inspector-tab rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${active ? 'bg-amber-600 text-stone-950' : 'bg-[#231b15] text-stone-300 hover:bg-[#2e241c]'}`;
+          });
+          document.querySelectorAll('.inspector-pane').forEach(p => p.classList.add('hidden'));
+          $(`tab-${activeInspectorTab}`).classList.remove('hidden');
+          renderInspector();
+        });
+      });
+
+      $('btn-apply-json').addEventListener('click', () => {
+        try {
+          const parsed = JSON.parse($('raw-json-editor').value);
+          const check = validateCanonicalState(parsed);
+          if (!check.ok) throw new Error(check.reason);
+          pushUndoSnapshot();
+          state = parsed;
+          saveGame(true);
+          renderAll();
+          $('json-validation-msg').className = 'text-xs text-emerald-400';
+          $('json-validation-msg').textContent = 'JSON valid dan berhasil diterapkan ke memori dunia.';
+          showToast('JSON memori diterapkan.', 'success');
+        } catch (err) {
+          $('json-validation-msg').className = 'text-xs text-rose-400';
+          $('json-validation-msg').textContent = `Validasi gagal: ${err.message}`;
+        }
+      });
+
+      $('btn-copy-prompt').addEventListener('click', () => {
+        const promptText = buildCompressedGMPrompt();
+        const ta = document.createElement('textarea');
+        ta.value = promptText;
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Prompt GM terkompresi disalin ke clipboard.', 'success');
+        } catch {
+          showToast('Gagal menyalin otomatis.', 'danger');
+        }
+        ta.remove();
+      });
+
+      $('custom-action-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = $('custom-action-input');
+        const val = input.value;
+        input.value = '';
+        handleCustomAction(val);
+      });
+
+      $('btn-free-d20').addEventListener('click', async () => {
+        const res = await rollD20(null, null, 'Lemparan Dadu d20 Bebas');
+        addLog('story', `Kamu melempar dadu d20 di atas meja kayu kedai. Angka berhenti di ${res.raw}.`, `🎲 d20 Murni: ${res.raw}`);
+        saveGame(true);
+      });
+
+      $('btn-save').addEventListener('click', () => saveGame(false));
+      $('btn-export').addEventListener('click', exportSave);
+      $('import-file-game').addEventListener('change', (e) => importSaveFile(e.target.files[0]));
+      $('import-file-creator').addEventListener('change', (e) => importSaveFile(e.target.files[0]));
+
+      $('btn-reset').addEventListener('click', () => {
+        askConfirm(
+          'Buat Karakter Baru?',
+          'Progres karakter saat ini di penyimpanan browser akan dihapus. Pastikan kamu sudah mengekspor file save (.json) jika ingin menyimpannya.',
+          () => {
+            localStorage.removeItem(SAVE_KEY);
+            state = null;
+            closeDrawer();
+            enterCreator();
+            showToast('Siap membuat petualang baru.', 'info');
+          }
+        );
+      });
+
+      // Drawer mobile
+      const openDrawer = () => {
+        $('sidebar-panel').classList.remove('-translate-x-full');
+        $('drawer-backdrop').classList.remove('hidden');
+      };
+      const closeDrawer = () => {
+        $('sidebar-panel').classList.add('-translate-x-full');
+        $('drawer-backdrop').classList.add('hidden');
+      };
+      $('mobile-drawer-btn').addEventListener('click', openDrawer);
+      $('close-drawer-btn').addEventListener('click', closeDrawer);
+      $('drawer-backdrop').addEventListener('click', closeDrawer);
+
+      // Inisialisasi awal
+      const existing = loadGame();
+      if (existing && existing.char) {
+        state = existing;
+        enterGame();
+      } else {
+        enterCreator();
+      }
+    })();
+  </script>
+</body>
+</html>
